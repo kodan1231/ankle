@@ -5,6 +5,7 @@ import { timeOf } from "./time";
 type Status = {
   id: number;
   name: string;
+  approved?: number;
   record: Attendance | undefined;
   shift: Today["shifts"][number] | undefined;
   working: boolean;
@@ -20,7 +21,7 @@ function useClock() {
   return now;
 }
 
-function statusOf(data: Today, s: { id: number; name: string }): Status {
+function statusOf(data: Today, s: { id: number; name: string; approved?: number }): Status {
   // 出勤中の記録（前日からの日またぎを含む）を優先し、なければ今日の記録
   const open = data.attendance.find((a) => a.staff_id === s.id && a.clock_in && !a.clock_out);
   const todays = data.attendance.find((a) => a.staff_id === s.id && a.date === data.today);
@@ -123,7 +124,10 @@ export default function PunchView({ user }: { user: User }) {
             {others.map((s) => (
               <li key={s.id} className={s.working ? "punch-row working" : "punch-row"}>
                 <div className="punch-info">
-                  <div className="punch-name">{s.name}</div>
+                  <div className="punch-name">
+                    {s.name}
+                    {s.approved === 0 && <span className="tentative">仮登録</span>}
+                  </div>
                   <div className="punch-detail">{detail(s)}</div>
                 </div>
                 <span className={`state-badge${s.working ? " working" : s.done ? " done" : ""}`}>

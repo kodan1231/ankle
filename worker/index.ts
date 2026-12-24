@@ -29,7 +29,17 @@ interface Env {
   DB: D1Database;
 }
 
-type Staff = { id: number; name: string; active: number; sort_order: number; role: string; has_pin: number };
+type Staff = {
+  id: number;
+  name: string;
+  active: number;
+  approved: number;
+  sort_order: number;
+  role: string;
+  has_pin: number;
+};
+
+const MAX_PENDING = 20;
 type Shift = { staff_id: number; date: string; start_time: string; end_time: string; note: string };
 type Attendance = {
   staff_id: number;
@@ -39,7 +49,7 @@ type Attendance = {
   note: string;
 };
 
-const STAFF_COLUMNS = "id, name, active, sort_order, role, (pin_hash IS NOT NULL) AS has_pin";
+const STAFF_COLUMNS = "id, name, active, approved, sort_order, role, (pin_hash IS NOT NULL) AS has_pin";
 
 /** 出勤中（退勤していない）の記録。日をまたぐ勤務のため前日分まで探す */
 async function openRecord(db: D1Database, id: number, today: string) {
@@ -62,7 +72,7 @@ function canView(user: User, targetId: number): void {
 
 async function adminCount(db: D1Database, excludeId: number): Promise<number> {
   const row = await db
-    .prepare("SELECT COUNT(*) AS n FROM staff WHERE role = 'admin' AND active = 1 AND id != ?")
+    .prepare("SELECT COUNT(*) AS n FROM staff WHERE role = 'admin' AND active = 1 AND approved = 1 AND id != ?")
     .bind(excludeId)
     .first<{ n: number }>();
   return row?.n ?? 0;
@@ -92,11 +102,13 @@ async function handle(request: Request, env: Env, url: URL): Promise<Response> {
 
   // ログイン画面の名前一覧（暗証番号が設定済みの人だけ）
   if (path === "/api/auth/staff" && method === "GET") {
+    // 仮登録の人も含める（打刻できるため）。並びは正式なスタッフが先
     const { results } = await db
       .prepare(
-        "SELECT id, name FROM staff WHERE active = 1 AND pin_hash IS NOT NULL ORDER BY sort_order, id",
+        `SELECT id, name, approved FROM staff WHERE active = 1 AND pin_hash IS NOT NULL
+         ORDER BY approved DESC, sort_order, id`,
       )
-      .all<{ id: number; name: string }>();
+      .all<{ id: number; name: string; approved: number }>();
     return json(results);
   }
 
@@ -121,7 +133,36 @@ async function handle(request: Request, env: Env, url: URL): Promise<Response> {
       .prepare(
         `INSERT INTO staff (name, role, pin_hash, pin_salt, sort_order)
          VALUES (?, 'admin', ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM staff))
-         RETURNING id, name, role`,
+         RETURNING id, name, role, approved`,
+      )
+      .bind(name, hashed.pin_hash, hashed.pin_salt)
+      .first<User>();
+    return json({ user: row }, { status: 201, cookie: await startSession(db, row!.id) });
+  }
+
+  // スマホからの新規登録（仮登録）。そのままログインして打刻できる。管理者の承認で正式なスタッフになる
+  if (path === "/api/auth/register" && method === "POST") {
+    if (await needsSetup(db)) throw new HttpError(409, "先に管理者の初期設定が必要です");
+    const b = await body(request);
+    const name = text(b.name, 50);
+    check(name, "名前を入力してください");
+    const hashed = await hashPin(pin(b.pin));
+    const dup = await db
+      .prepare("SELECT id FROM staff WHERE name = ? AND active = 1")
+      .bind(name)
+      .first();
+    if (dup) throw new HttpError(409, "同じ名前がすでに登録されています。管理者に確認してください");
+    const pending = await db
+      .prepare("SELECT COUNT(*) AS n FROM staff WHERE approved = 0 AND active = 1")
+      .first<{ n: number }>();
+    if ((pending?.n ?? 0) >= MAX_PENDING) {
+      throw new HttpError(429, "仮登録の人数が上限に達しています。管理者に連絡してください");
+    }
+    const row = await db
+      .prepare(
+        `INSERT INTO staff (name, role, approved, pin_hash, pin_salt, sort_order)
+         VALUES (?, 'staff', 0, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM staff))
+         RETURNING id, name, role, approved`,
       )
       .bind(name, hashed.pin_hash, hashed.pin_salt)
       .first<User>();
@@ -184,6 +225,8 @@ async function handle(request: Request, env: Env, url: URL): Promise<Response> {
     check(name, "名前を入力してください");
     const active = b.active === undefined ? current.active : b.active ? 1 : 0;
     const role = b.role === undefined ? current.role : b.role === "admin" ? "admin" : "staff";
+    // 承認は取り消せない（承認待ちに戻す操作はない）
+    const approved = b.approved === true ? 1 : current.approved;
 
     // 管理者がいなくなる変更は受け付けない
     const losesAdmin = current.role === "admin" && current.active && (role !== "admin" || !active);
@@ -192,7 +235,9 @@ async function handle(request: Request, env: Env, url: URL): Promise<Response> {
     }
 
     const statements = [
-      db.prepare("UPDATE staff SET name = ?, active = ?, role = ? WHERE id = ?").bind(name, active, role, id),
+      db
+        .prepare("UPDATE staff SET name = ?, active = ?, role = ?, approved = ? WHERE id = ?")
+        .bind(name, active, role, approved, id),
     ];
     if (b.pin !== undefined) {
       const hashed = await hashPin(pin(b.pin));
@@ -209,6 +254,22 @@ async function handle(request: Request, env: Env, url: URL): Promise<Response> {
     return json(row);
   }
 
+  // 仮登録を却下する。その人の打刻記録・シフトもまとめて消す
+  if (staffMatch && method === "DELETE") {
+    requireAdmin(user);
+    const id = staffId(staffMatch[1]);
+    const current = await db.prepare("SELECT approved FROM staff WHERE id = ?").bind(id).first<{ approved: number }>();
+    if (!current) throw new HttpError(404, "スタッフが見つかりません");
+    if (current.approved) throw new HttpError(409, "承認済みのスタッフは削除できません。無効にしてください");
+    await db.batch([
+      db.prepare("DELETE FROM sessions WHERE staff_id = ?").bind(id),
+      db.prepare("DELETE FROM attendance WHERE staff_id = ?").bind(id),
+      db.prepare("DELETE FROM shifts WHERE staff_id = ?").bind(id),
+      db.prepare("DELETE FROM staff WHERE id = ? AND approved = 0").bind(id),
+    ]);
+    return json({ ok: true });
+  }
+
   // ======== 今日の状況（打刻画面用） ========
   if (path === "/api/today" && method === "GET") {
     const now = nowJst();
@@ -220,8 +281,8 @@ async function handle(request: Request, env: Env, url: URL): Promise<Response> {
       isAdmin ? s.bind(...args) : s.bind(...args, user.id);
     const [staff, attendance, shifts] = await db.batch([
       isAdmin
-        ? db.prepare("SELECT id, name FROM staff WHERE active = 1 ORDER BY sort_order, id")
-        : db.prepare("SELECT id, name FROM staff WHERE id = ?").bind(user.id),
+        ? db.prepare("SELECT id, name, approved FROM staff WHERE active = 1 ORDER BY approved DESC, sort_order, id")
+        : db.prepare("SELECT id, name, approved FROM staff WHERE id = ?").bind(user.id),
       bindSelf(
         db.prepare(
           `SELECT * FROM attendance

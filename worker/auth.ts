@@ -1,7 +1,8 @@
 import { HttpError } from "./http";
 
 export type Role = "staff" | "admin";
-export type User = { id: number; name: string; role: Role };
+/** approved = 0 は仮登録（打刻はできる。管理者の承認で正式なスタッフになる） */
+export type User = { id: number; name: string; role: Role; approved: number };
 
 const COOKIE = "ankle_session";
 const SESSION_DAYS = 30;
@@ -67,7 +68,7 @@ export async function currentUser(db: D1Database, request: Request): Promise<Use
   if (!token) return null;
   const row = await db
     .prepare(
-      `SELECT s.id, s.name, s.role FROM sessions x JOIN staff s ON s.id = x.staff_id
+      `SELECT s.id, s.name, s.role, s.approved FROM sessions x JOIN staff s ON s.id = x.staff_id
        WHERE x.token_hash = ? AND x.expires_at > ? AND s.active = 1`,
     )
     .bind(await sha256(token), new Date().toISOString())
@@ -113,6 +114,7 @@ type PinRow = {
   name: string;
   role: Role;
   active: number;
+  approved: number;
   pin_hash: string | null;
   pin_salt: string | null;
   failed_count: number;
@@ -123,7 +125,7 @@ type PinRow = {
 export async function verifyPin(db: D1Database, staffId: number, pin: string): Promise<User> {
   const row = await db
     .prepare(
-      "SELECT id, name, role, active, pin_hash, pin_salt, failed_count, locked_until FROM staff WHERE id = ?",
+      "SELECT id, name, role, active, approved, pin_hash, pin_salt, failed_count, locked_until FROM staff WHERE id = ?",
     )
     .bind(staffId)
     .first<PinRow>();
@@ -154,13 +156,15 @@ export async function verifyPin(db: D1Database, staffId: number, pin: string): P
   if (row.failed_count || row.locked_until) {
     await db.prepare("UPDATE staff SET failed_count = 0, locked_until = NULL WHERE id = ?").bind(row.id).run();
   }
-  return { id: row.id, name: row.name, role: row.role };
+  return { id: row.id, name: row.name, role: row.role, approved: row.approved };
 }
 
 /** 有効な管理者（暗証番号あり）がいなければ、初期設定が必要 */
 export async function needsSetup(db: D1Database): Promise<boolean> {
   const row = await db
-    .prepare("SELECT COUNT(*) AS n FROM staff WHERE role = 'admin' AND active = 1 AND pin_hash IS NOT NULL")
+    .prepare(
+      "SELECT COUNT(*) AS n FROM staff WHERE role = 'admin' AND active = 1 AND approved = 1 AND pin_hash IS NOT NULL",
+    )
     .first<{ n: number }>();
   return !row?.n;
 }

@@ -899,6 +899,50 @@ input {
   cursor: default;
 }
 
+.tentative {
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+  border-radius: 999px;
+  background: #fff8c5;
+  color: #7d4e00;
+}
+
+.register-link {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid #e3e5e8;
+}
+
+.register-link p {
+  margin: 0 0 8px;
+}
+
+.register-link button {
+  width: 100%;
+  padding: 12px;
+  font-weight: 700;
+  color: #1f6feb;
+  border-color: #1f6feb;
+  border-radius: 12px;
+}
+
+.pending {
+  border-color: #d4a72c;
+  background: #fffbea;
+}
+
+.pending h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.pending .staff-list {
+  margin-top: 10px;
+}
+
 .staff-add h3 {
   margin: 0 0 10px;
   font-size: 1rem;

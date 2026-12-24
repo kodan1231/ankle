@@ -48,17 +48,20 @@ export default function Attendance() {
 
 function Signed({ user, onLogout }: { user: User; onLogout: () => void }) {
   const isAdmin = user.role === "admin";
+  const [allStaff, setAllStaff] = useState<Staff[]>([]);
+  const pendingCount = allStaff.filter((s) => !s.approved && s.active).length;
   const tabs: { id: Tab; label: string }[] = [
     { id: "punch", label: "打刻" },
     { id: "calendar", label: "カレンダー" },
-    ...(isAdmin ? [{ id: "staff" as Tab, label: "スタッフ" }] : []),
+    ...(isAdmin
+      ? [{ id: "staff" as Tab, label: pendingCount ? `スタッフ（仮登録 ${pendingCount}）` : "スタッフ" }]
+      : []),
   ];
 
   const [params, setParams] = useSearchParams();
   const tab: Tab = tabs.some((t) => t.id === params.get("tab")) ? (params.get("tab") as Tab) : "punch";
   const setTab = (next: Tab) => setParams(next === "punch" ? {} : { tab: next }, { replace: true });
 
-  const [allStaff, setAllStaff] = useState<Staff[]>([]);
   const [error, setError] = useState("");
   const pinDialog = useRef<HTMLDialogElement>(null);
 
@@ -82,7 +85,9 @@ function Signed({ user, onLogout }: { user: User; onLogout: () => void }) {
   };
 
   const calendarStaff = isAdmin
-    ? allStaff.filter((s) => s.active).map((s) => ({ id: s.id, name: s.name }))
+    ? allStaff
+        .filter((s) => s.active)
+        .map((s) => ({ id: s.id, name: s.approved ? s.name : `${s.name}（仮登録）` }))
     : [{ id: user.id, name: user.name }];
 
   return (
@@ -90,6 +95,7 @@ function Signed({ user, onLogout }: { user: User; onLogout: () => void }) {
       <div className="userbar">
         <span>
           <strong>{user.name}</strong> さん{isAdmin && <span className="badge admin">管理者</span>}
+          {!user.approved && <span className="badge warn-badge">仮登録</span>}
         </span>
         <span className="spacer" />
         <button type="button" className="link" onClick={() => pinDialog.current?.showModal()}>

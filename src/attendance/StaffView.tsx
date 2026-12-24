@@ -59,6 +59,16 @@ export default function StaffView({ user, staff, onChanged }: Props) {
     void run(() => api.updateStaff(s.id, { role: next }));
   };
 
+  const approve = (s: Staff) => void run(() => api.updateStaff(s.id, { approved: true }));
+
+  const reject = (s: Staff) => {
+    if (!window.confirm(`${s.name} さんの登録を却下しますか？（登録と、その人の打刻記録がすべて消えます）`)) return;
+    void run(() => api.rejectStaff(s.id));
+  };
+
+  const pending = staff.filter((s) => !s.approved && s.active);
+  const members = staff.filter((s) => s.approved);
+
   const toggleActive = (s: Staff) => {
     if (s.active && !window.confirm(`${s.name} さんを無効にしますか？（記録は残ります）`)) return;
     void run(() => api.updateStaff(s.id, { active: !s.active }));
@@ -95,8 +105,31 @@ export default function StaffView({ user, staff, onChanged }: Props) {
 
       {error && <p className="warn">{error}</p>}
 
+      {pending.length > 0 && (
+        <section className="pending panel">
+          <h3>仮登録（{pending.length} 人）</h3>
+          <p className="muted small">
+            スマホから新規登録した人です。打刻はすでにできます。承認すると正式なスタッフになります。心当たりのない登録は却下してください（打刻記録も消えます）。
+          </p>
+          <ul className="staff-list">
+            {pending.map((s) => (
+              <li key={s.id}>
+                <span className="staff-name">{s.name}</span>
+                <span className="spacer" />
+                <button type="button" className="danger" onClick={() => reject(s)} disabled={busy}>
+                  却下
+                </button>
+                <button type="button" className="primary small" onClick={() => approve(s)} disabled={busy}>
+                  承認
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <ul className="staff-list">
-        {staff.map((s) => (
+        {members.map((s) => (
           <li key={s.id} className={s.active ? "" : "inactive"}>
             <span className="staff-name">{s.name}</span>
             {s.role === "admin" && <span className="badge admin">管理者</span>}

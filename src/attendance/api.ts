@@ -1,9 +1,11 @@
 export type Role = "staff" | "admin";
-export type User = { id: number; name: string; role: Role };
+/** approved = 0 は仮登録（打刻はできる。管理者の承認で正式なスタッフになる） */
+export type User = { id: number; name: string; role: Role; approved: number };
 export type Staff = {
   id: number;
   name: string;
   active: number;
+  approved: number;
   sort_order: number;
   role: Role;
   has_pin: number;
@@ -19,7 +21,7 @@ export type Attendance = {
 export type Today = {
   now: string;
   today: string;
-  staff: { id: number; name: string }[];
+  staff: { id: number; name: string; approved: number }[];
   attendance: Attendance[];
   shifts: Shift[];
 };
@@ -45,19 +47,23 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   me: () => request<{ user: User | null; needsSetup: boolean }>("GET", "/api/auth/me"),
-  loginStaff: () => request<{ id: number; name: string }[]>("GET", "/api/auth/staff"),
+  loginStaff: () => request<{ id: number; name: string; approved: number }[]>("GET", "/api/auth/staff"),
   login: (staff_id: number, pin: string) =>
     request<{ user: User }>("POST", "/api/auth/login", { staff_id, pin }),
   logout: () => request<{ ok: true }>("POST", "/api/auth/logout"),
   setup: (name: string, pin: string) => request<{ user: User }>("POST", "/api/auth/setup", { name, pin }),
+  register: (name: string, pin: string) => request<{ user: User }>("POST", "/api/auth/register", { name, pin }),
   changePin: (current: string, next: string) =>
     request<{ ok: true }>("PUT", "/api/auth/pin", { current, next }),
 
   staff: (all = false) => request<Staff[]>("GET", `/api/staff${all ? "?all=1" : ""}`),
   addStaff: (name: string, pin: string, role: Role) =>
     request<Staff>("POST", "/api/staff", { name, pin, role }),
-  updateStaff: (id: number, patch: { name?: string; active?: boolean; role?: Role; pin?: string }) =>
-    request<Staff>("PATCH", `/api/staff/${id}`, patch),
+  updateStaff: (
+    id: number,
+    patch: { name?: string; active?: boolean; role?: Role; pin?: string; approved?: true },
+  ) => request<Staff>("PATCH", `/api/staff/${id}`, patch),
+  rejectStaff: (id: number) => request<{ ok: true }>("DELETE", `/api/staff/${id}`),
 
   today: () => request<Today>("GET", "/api/today"),
   punch: (type: "in" | "out") => request<Attendance>("POST", "/api/punch", { type }),
