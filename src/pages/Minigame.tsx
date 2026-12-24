@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Participant = { id: string; name: string; score: string };
 type Prize = 1 | 2 | 3 | null;
 
 const STORAGE_KEY = "ankle.minigame.v1";
 const DEFAULT_HUNDREDS = [2, 3, 4, 5, 6];
-const ROLL_MS = 1200;
 
 type Saved = {
   hundreds: number[];
@@ -54,7 +53,6 @@ export default function Minigame() {
   );
   const [rolling, setRolling] = useState(false);
   const [tick, setTick] = useState(0);
-  const timers = useRef<number[]>([]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ hundreds, participants, result }));
@@ -66,35 +64,37 @@ export default function Minigame() {
     return () => window.clearInterval(id);
   }, [rolling]);
 
-  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
-
   const toggleHundred = (d: number) => {
     setHundreds((prev) =>
       prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort((a, b) => a - b),
     );
   };
 
-  const draw = () => {
+  /** 3 桁すべてを回し始める */
+  const start = () => {
     if (hundreds.length === 0 || rolling) return;
-    const h = hundreds[randomInt(hundreds.length)];
-    const t = randomInt(10);
-    const o = randomInt(10);
-    const winning = h * 100 + t * 10 + o;
-
     setResult(null);
     setDisplay([null, null, null]);
     setRolling(true);
-    // 3等 → 2等 → 1等 の順に、一の位から止める
-    timers.current = [
-      window.setTimeout(() => setDisplay([null, null, o]), ROLL_MS),
-      window.setTimeout(() => setDisplay([null, t, o]), ROLL_MS * 2),
-      window.setTimeout(() => {
-        setDisplay([h, t, o]);
-        setRolling(false);
-        setResult(winning);
-      }, ROLL_MS * 3),
-    ];
   };
+
+  /** 次の 1 桁を止める。3等 → 2等 → 1等 の順になるよう、一の位から止める */
+  const stopNext = () => {
+    if (!rolling) return;
+    const next = [...display];
+    const index = next.lastIndexOf(null);
+    if (index < 0) return;
+    next[index] = index === 0 ? hundreds[randomInt(hundreds.length)] : randomInt(10);
+    setDisplay(next);
+    if (index === 0) {
+      setRolling(false);
+      setResult((next[0] as number) * 100 + (next[1] as number) * 10 + (next[2] as number));
+    }
+  };
+
+  // 次に止まる桁（0=百, 1=十, 2=一）。回っていなければ -1
+  const nextIndex = rolling ? display.lastIndexOf(null) : -1;
+  const stopLabel = ["百の位をストップ", "十の位をストップ", "一の位をストップ"][nextIndex] ?? "";
 
   const addParticipant = () => {
     setParticipants((prev) => [...prev, { id: newId(), name: "", score: "" }]);
@@ -169,27 +169,33 @@ export default function Minigame() {
             </span>
           ))}
         </div>
-        <button
-          type="button"
-          className="primary"
-          onClick={draw}
-          disabled={rolling || hundreds.length === 0}
-        >
-          {rolling ? "抽選中…" : result === null ? "抽選する" : "もう一度抽選する"}
-        </button>
-        {result !== null && (
+        {rolling ? (
+          <button type="button" className="primary stop" onClick={stopNext}>
+            {stopLabel}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="primary"
+            onClick={start}
+            disabled={hundreds.length === 0}
+          >
+            {result === null ? "抽選開始" : "もう一度抽選する"}
+          </button>
+        )}
+        {display[2] !== null && (
           <dl className="prizes">
             <div>
               <dt>1 等</dt>
-              <dd>{String(result).padStart(3, "0")}</dd>
+              <dd>{display[0] !== null ? `${display[0]}${display[1]}${display[2]}` : "?"}</dd>
             </div>
             <div>
               <dt>2 等</dt>
-              <dd>下 2 桁 {String(result % 100).padStart(2, "0")}</dd>
+              <dd>{display[1] !== null ? `下 2 桁 ${display[1]}${display[2]}` : "?"}</dd>
             </div>
             <div>
               <dt>3 等</dt>
-              <dd>下 1 桁 {result % 10}</dd>
+              <dd>下 1 桁 {display[2]}</dd>
             </div>
           </dl>
         )}

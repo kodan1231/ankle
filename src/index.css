@@ -194,6 +194,12 @@ input {
   padding: 10px 32px;
 }
 
+.primary.stop {
+  background: #cf222e;
+  border-color: #cf222e;
+  min-width: 240px;
+}
+
 .danger {
   color: #b42318;
 }
