@@ -891,6 +891,140 @@ input {
   color: #0a3069;
 }
 
+/* カレンダー: メンバーのオン・オフ */
+.member-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 5px 12px;
+  border: 1px solid #c9ced6;
+  border-radius: 999px;
+  background: #fff;
+  color: #57606a;
+  cursor: pointer;
+}
+
+.chip .dot {
+  opacity: 0.35;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 12%, #fff);
+  color: #1f2328;
+  font-weight: 700;
+}
+
+.chip[aria-pressed="true"] .dot {
+  opacity: 1;
+}
+
+.chip-actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.chip-actions button {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 5px 10px;
+  border: 1px solid #c9ced6;
+  border-radius: 6px;
+  background: #f6f8fa;
+  cursor: pointer;
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.chip .dot {
+  margin-right: 0;
+}
+
+.cell-member {
+  border-left: 3px solid var(--c);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.member-name {
+  margin-right: 4px;
+}
+
+.mobile-inline {
+  display: none;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.summary-table.static tbody tr {
+  cursor: default;
+}
+
+.summary-table.static tbody tr:hover {
+  background: none;
+}
+
+.summary-table.static {
+  margin-top: 12px;
+}
+
+.picker-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: grid;
+  gap: 6px;
+}
+
+.picker-list button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.picker-list button:hover {
+  background: #f6f8fa;
+}
+
+.picker-name {
+  font-weight: 700;
+}
+
+.picker-info {
+  font-size: 0.8rem;
+  color: #57606a;
+}
+
 .calendar-owner {
   font-weight: 700;
 }
@@ -1154,6 +1288,31 @@ input {
   /* 勤怠: カレンダーのマスは開始時刻だけにして詰める */
   .pc-inline {
     display: none;
+  }
+
+  .mobile-inline {
+    display: inline;
+  }
+
+  .block-sp {
+    display: block;
+  }
+
+  .summary-table.static td {
+    white-space: normal;
+  }
+
+  .member-name {
+    margin-right: 2px;
+  }
+
+  .cell-member {
+    border-left-width: 2px;
+  }
+
+  .chip {
+    padding: 4px 10px;
+    font-size: 0.8rem;
   }
 
   .calendar-cell {

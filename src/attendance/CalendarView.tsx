@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api, type Attendance, type Shift } from "./api";
 import {
   WEEKDAYS,
@@ -21,34 +21,67 @@ type Props = {
   initialMonth?: string;
 };
 
+/** メンバーごとの色（カレンダーの線とボタンに使う） */
+const COLORS = ["#1f6feb", "#d1242f", "#1a7f37", "#8250df", "#bf8700", "#0e8a96", "#c2185b", "#6e7781"];
+const STORE_KEY = "ankle.calendar.members";
+
+type MonthData = { shifts: Shift[]; attendance: Attendance[] };
+
+function initialSelection(staff: Props["staff"], canEdit: boolean, initialStaffId: number, fromSummary: boolean) {
+  if (!canEdit || fromSummary) return [initialStaffId];
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null");
+    if (Array.isArray(saved)) {
+      const ids = saved.filter((id): id is number => staff.some((s) => s.id === id));
+      if (ids.length) return ids;
+    }
+  } catch {
+    // 保存値が壊れていたら初期値に戻す
+  }
+  return [initialStaffId];
+}
+
 export default function CalendarView({ staff, canEdit, initialStaffId, initialMonth }: Props) {
   const today = todayJst();
-  const [staffId, setStaffId] = useState<number | null>(initialStaffId);
+  const [selected, setSelected] = useState<number[]>(() =>
+    initialSelection(staff, canEdit, initialStaffId, initialMonth !== undefined),
+  );
   const [month, setMonth] = useState(initialMonth ?? monthOf(today));
-  const [shifts, setShifts] = useState<Shift[]>([]);
-  const [attendance, setAttendance] = useState<Attendance[]>([]);
+  const [data, setData] = useState<Record<number, MonthData>>({});
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState<string | null>(null);
+  // 編集中の日。staffId が null ならメンバーを選ぶダイアログを出す
+  const [editing, setEditing] = useState<{ date: string; staffId: number | null } | null>(null);
 
-  useEffect(() => {
-    if (staffId === null || !staff.some((s) => s.id === staffId)) setStaffId(staff[0]?.id ?? null);
-  }, [staff, staffId]);
+  // 一覧の順に並べた、選択中のメンバー
+  const members = useMemo(() => staff.filter((s) => selected.includes(s.id)), [staff, selected]);
+  const multi = members.length > 1;
+  const colorOf = (id: number) => COLORS[Math.max(0, staff.findIndex((s) => s.id === id)) % COLORS.length];
 
+  const changeSelection = (ids: number[]) => {
+    setSelected(ids);
+    if (canEdit) localStorage.setItem(STORE_KEY, JSON.stringify(ids));
+  };
+  const toggle = (id: number) =>
+    changeSelection(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+
+  const memberKey = members.map((m) => m.id).join(",");
   const load = useCallback(async () => {
-    if (staffId === null) return;
+    const ids = memberKey ? memberKey.split(",").map(Number) : [];
     try {
-      const data = await api.month(staffId, month);
-      setShifts(data.shifts);
-      setAttendance(data.attendance);
+      const list = await Promise.all(ids.map((id) => api.month(id, month)));
+      setData(Object.fromEntries(ids.map((id, i) => [id, { shifts: list[i].shifts, attendance: list[i].attendance }])));
       setError("");
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [staffId, month]);
+  }, [memberKey, month]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const shiftOf = (id: number, date: string) => data[id]?.shifts.find((s) => s.date === date);
+  const recordOf = (id: number, date: string) => data[id]?.attendance.find((a) => a.date === date);
 
   // 月のマス目（前後の空白を含む、日曜始まり）
   const cells = useMemo(() => {
@@ -61,38 +94,61 @@ export default function CalendarView({ staff, canEdit, initialStaffId, initialMo
     return list;
   }, [month]);
 
-  const shiftBy = (date: string) => shifts.find((s) => s.date === date);
-  const recordBy = (date: string) => attendance.find((a) => a.date === date);
-
-  const summary = useMemo(() => {
-    let worked = 0;
-    let days = 0;
-    for (const a of attendance) {
-      if (a.clock_in) days++;
-      if (a.clock_in && a.clock_out) worked += minutesBetween(a.clock_in, a.clock_out);
-    }
-    const planned = shifts.reduce((sum, s) => sum + shiftMinutes(s.start_time, s.end_time), 0);
-    return { days, worked, planned, shiftDays: shifts.length };
-  }, [attendance, shifts]);
+  // メンバーごとの月の集計
+  const summaries = useMemo(
+    () =>
+      members.map((m) => {
+        const { shifts = [], attendance = [] } = data[m.id] ?? {};
+        let worked = 0;
+        let days = 0;
+        for (const a of attendance) {
+          if (a.clock_in) days++;
+          if (a.clock_in && a.clock_out) worked += minutesBetween(a.clock_in, a.clock_out);
+        }
+        const planned = shifts.reduce((sum, s) => sum + shiftMinutes(s.start_time, s.end_time), 0);
+        return { id: m.id, name: m.name, days, worked, planned, shiftDays: shifts.length };
+      }),
+    [members, data],
+  );
 
   if (staff.length === 0) {
     return <p className="muted">先に「スタッフ」タブでスタッフを登録してください。</p>;
   }
 
+  const openDay = (date: string) => {
+    if (members.length === 0) return;
+    setEditing({ date, staffId: multi ? null : members[0].id });
+  };
+
   return (
     <div className="calendar-view">
+      {canEdit && (
+        <div className="member-chips">
+          {staff.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className="chip"
+              aria-pressed={selected.includes(s.id)}
+              style={{ "--c": colorOf(s.id) } as CSSProperties}
+              onClick={() => toggle(s.id)}
+            >
+              <i className="dot" />
+              {s.name}
+            </button>
+          ))}
+          <span className="chip-actions">
+            <button type="button" onClick={() => changeSelection(staff.map((s) => s.id))}>
+              全員
+            </button>
+            <button type="button" onClick={() => changeSelection([])}>
+              解除
+            </button>
+          </span>
+        </div>
+      )}
       <div className="calendar-toolbar">
-        {canEdit ? (
-          <select value={staffId ?? ""} onChange={(e) => setStaffId(Number(e.target.value))}>
-            {staff.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className="calendar-owner">{staff.find((s) => s.id === staffId)?.name}</span>
-        )}
+        {!canEdit && <span className="calendar-owner">{staff[0]?.name}</span>}
         <div className="month-nav">
           <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="前の月">
             ‹
@@ -112,8 +168,9 @@ export default function CalendarView({ staff, canEdit, initialStaffId, initialMo
       </div>
 
       {error && <p className="warn">{error}</p>}
+      {members.length === 0 && <p className="muted">上のボタンで表示するメンバーを選んでください。</p>}
 
-      <div className="calendar">
+      <div className={`calendar${multi ? " multi" : ""}`}>
         {WEEKDAYS.map((w, i) => (
           <div key={w} className={`calendar-head wd${i}`}>
             {w}
@@ -121,29 +178,26 @@ export default function CalendarView({ staff, canEdit, initialStaffId, initialMo
         ))}
         {cells.map((date, i) => {
           if (!date) return <div key={`empty-${i}`} className="calendar-cell empty" />;
-          const s = shiftBy(date);
-          const r = recordBy(date);
           return (
             <button
               key={date}
               type="button"
               className={`calendar-cell wd${i % 7}${date === today ? " today" : ""}${canEdit ? "" : " readonly"}`}
-              onClick={canEdit ? () => setEditing(date) : undefined}
+              onClick={canEdit ? () => openDay(date) : undefined}
               tabIndex={canEdit ? 0 : -1}
             >
               <span className="cell-day">{Number(date.slice(8))}</span>
-              {s && (
-                <span className="cell-shift">
-                  {s.start_time}
-                  <span className="pc-inline">〜{s.end_time}</span>
-                </span>
-              )}
-              {r?.clock_in && (
-                <span className={r.clock_out ? "cell-actual" : "cell-actual open"}>
-                  {timeOf(r.clock_in, r.date)}
-                  <span className="pc-inline">〜{r.clock_out ? timeOf(r.clock_out, r.date) : ""}</span>
-                </span>
-              )}
+              {multi
+                ? members.map((m) => (
+                    <MemberEntry
+                      key={m.id}
+                      name={m.name}
+                      color={colorOf(m.id)}
+                      shift={shiftOf(m.id, date)}
+                      record={recordOf(m.id, date)}
+                    />
+                  ))
+                : members[0] && <SingleEntry shift={shiftOf(members[0].id, date)} record={recordOf(members[0].id, date)} />}
             </button>
           );
         })}
@@ -153,36 +207,212 @@ export default function CalendarView({ staff, canEdit, initialStaffId, initialMo
         <span className="cell-shift">シフト</span>
         <span className="cell-actual">実績</span>
         <span className="cell-actual open">出勤中</span>
+        {multi && <span className="muted small">左の色の線がメンバー。実績がある日は実績を表示</span>}
       </div>
 
-      <dl className="summary">
-        <div>
-          <dt>シフト</dt>
-          <dd>
-            {summary.shiftDays} 日 ／ {formatMinutes(summary.planned)}
-          </dd>
+      {multi ? (
+        <div className="table-wrap">
+          <table className="summary-table static">
+            <thead>
+              <tr>
+                <th>名前</th>
+                <th>シフト</th>
+                <th>実績</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summaries.map((s) => (
+                <tr key={s.id}>
+                  <td>
+                    <i className="dot" style={{ "--c": colorOf(s.id) } as CSSProperties} />
+                    {s.name}
+                  </td>
+                  <td className="num">
+                    <DaysAndTime days={s.shiftDays} minutes={s.planned} />
+                  </td>
+                  <td className="num strong">
+                    <DaysAndTime days={s.days} minutes={s.worked} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>合計</th>
+                <td className="num">
+                  <DaysAndTime
+                    days={summaries.reduce((n, s) => n + s.shiftDays, 0)}
+                    minutes={summaries.reduce((n, s) => n + s.planned, 0)}
+                  />
+                </td>
+                <td className="num">
+                  <DaysAndTime
+                    days={summaries.reduce((n, s) => n + s.days, 0)}
+                    minutes={summaries.reduce((n, s) => n + s.worked, 0)}
+                  />
+                </td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
-        <div>
-          <dt>実績</dt>
-          <dd>
-            {summary.days} 日 ／ {formatMinutes(summary.worked)}
-          </dd>
-        </div>
-      </dl>
+      ) : (
+        summaries[0] && (
+          <dl className="summary">
+            <div>
+              <dt>シフト</dt>
+              <dd>
+                {summaries[0].shiftDays} 日 ／ {formatMinutes(summaries[0].planned)}
+              </dd>
+            </div>
+            <div>
+              <dt>実績</dt>
+              <dd>
+                {summaries[0].days} 日 ／ {formatMinutes(summaries[0].worked)}
+              </dd>
+            </div>
+          </dl>
+        )
+      )}
 
-      {canEdit && editing && staffId !== null && (
+      {canEdit && editing && editing.staffId === null && (
+        <MemberPicker
+          date={editing.date}
+          members={members.map((m) => ({
+            ...m,
+            color: colorOf(m.id),
+            shift: shiftOf(m.id, editing.date),
+            record: recordOf(m.id, editing.date),
+          }))}
+          onPick={(id) => setEditing({ date: editing.date, staffId: id })}
+          onClose={() => setEditing((e) => (e && e.staffId === null ? null : e))}
+        />
+      )}
+
+      {canEdit && editing && editing.staffId !== null && (
         <DayDialog
-          key={editing}
-          staffId={staffId}
-          staffName={staff.find((s) => s.id === staffId)?.name ?? ""}
-          date={editing}
-          shift={shiftBy(editing)}
-          record={recordBy(editing)}
+          key={`${editing.date}-${editing.staffId}`}
+          staffId={editing.staffId}
+          staffName={staff.find((s) => s.id === editing.staffId)?.name ?? ""}
+          date={editing.date}
+          shift={shiftOf(editing.staffId, editing.date)}
+          record={recordOf(editing.staffId, editing.date)}
           onClose={() => setEditing(null)}
           onSaved={load}
         />
       )}
     </div>
+  );
+}
+
+/** 「6 日 ／ 45時間」。スマホでは日数と時間を 2 行に分ける */
+function DaysAndTime({ days, minutes }: { days: number; minutes: number }) {
+  return (
+    <>
+      <span className="nowrap">{days} 日</span>
+      <span className="pc-inline"> ／ </span>
+      <span className="nowrap block-sp">{formatMinutes(minutes)}</span>
+    </>
+  );
+}
+
+/** 1 人表示のときのマスの中身（これまでどおり） */
+function SingleEntry({ shift, record }: { shift?: Shift; record?: Attendance }) {
+  return (
+    <>
+      {shift && (
+        <span className="cell-shift">
+          {shift.start_time}
+          <span className="pc-inline">〜{shift.end_time}</span>
+        </span>
+      )}
+      {record?.clock_in && (
+        <span className={record.clock_out ? "cell-actual" : "cell-actual open"}>
+          {timeOf(record.clock_in, record.date)}
+          <span className="pc-inline">〜{record.clock_out ? timeOf(record.clock_out, record.date) : ""}</span>
+        </span>
+      )}
+    </>
+  );
+}
+
+/** 複数人表示のときの 1 人分。実績があれば実績、なければシフトを出す */
+function MemberEntry({ name, color, shift, record }: { name: string; color: string; shift?: Shift; record?: Attendance }) {
+  const style = { "--c": color } as CSSProperties;
+  if (record?.clock_in) {
+    return (
+      <span className={`cell-member ${record.clock_out ? "cell-actual" : "cell-actual open"}`} style={style}>
+        <MemberName name={name} />
+        {timeOf(record.clock_in, record.date)}
+        <span className="pc-inline">〜{record.clock_out ? timeOf(record.clock_out, record.date) : ""}</span>
+      </span>
+    );
+  }
+  if (shift) {
+    return (
+      <span className="cell-member cell-shift" style={style}>
+        <MemberName name={name} />
+        {shift.start_time}
+        <span className="pc-inline">〜{shift.end_time}</span>
+      </span>
+    );
+  }
+  return null;
+}
+
+/** PC は名前を全部、スマホは先頭 2 文字だけ */
+function MemberName({ name }: { name: string }) {
+  return (
+    <b className="member-name">
+      <span className="pc-inline">{name}</span>
+      <span className="mobile-inline">{name.slice(0, 2)}</span>
+    </b>
+  );
+}
+
+type PickerProps = {
+  date: string;
+  members: { id: number; name: string; color: string; shift?: Shift; record?: Attendance }[];
+  onPick: (id: number) => void;
+  onClose: () => void;
+};
+
+/** 複数人表示でマスを押したとき、誰の予定を直すかを選ぶ */
+function MemberPicker({ date, members, onPick, onClose }: PickerProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const d = new Date(`${date}T00:00:00Z`);
+
+  return (
+    <dialog ref={ref} className="dialog" onClose={onClose}>
+      <h2>
+        {d.getUTCMonth() + 1}月{d.getUTCDate()}日（{WEEKDAYS[d.getUTCDay()]}）
+      </h2>
+      <p className="muted small">直すメンバーを選んでください。</p>
+      <ul className="picker-list">
+        {members.map((m) => (
+          <li key={m.id}>
+            <button type="button" onClick={() => onPick(m.id)}>
+              <i className="dot" style={{ "--c": m.color } as CSSProperties} />
+              <span className="picker-name">{m.name}</span>
+              <span className="picker-info">
+                {m.shift ? `シフト ${m.shift.start_time}〜${m.shift.end_time}` : "シフトなし"}
+                {m.record?.clock_in &&
+                  ` ／ 実績 ${timeOf(m.record.clock_in, m.record.date)}〜${
+                    m.record.clock_out ? timeOf(m.record.clock_out, m.record.date) : ""
+                  }`}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="dialog-actions">
+        <button type="button" onClick={() => ref.current?.close()}>
+          閉じる
+        </button>
+      </div>
+    </dialog>
   );
 }
 
