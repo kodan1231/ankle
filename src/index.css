@@ -314,10 +314,737 @@ input {
   background: #f0f6ff;
 }
 
-@media (max-width: 480px) {
-  .digit {
-    width: 72px;
-    height: 96px;
-    font-size: 3.6rem;
+.slot {
+  position: relative;
+}
+
+.settings {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d0d7de;
+  background: transparent;
+  border: 1px solid #57606a;
+  border-radius: 50%;
+}
+
+.dialog {
+  border: none;
+  border-radius: 16px;
+  padding: 24px;
+  max-width: min(92vw, 420px);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 30%);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.dialog h2 {
+  margin: 0 0 16px;
+  font-size: 1.1rem;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+/* 勤怠 */
+.attendance h1 {
+  margin-top: 0;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+  background: #e9ecef;
+  border-radius: 10px;
+}
+
+.tab {
+  flex: 1;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  padding: 8px;
+  color: #57606a;
+}
+
+.tab.active {
+  background: #fff;
+  color: #1f2328;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.primary.small {
+  font-size: 1rem;
+  padding: 6px 18px;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.clock {
+  text-align: center;
+  margin: 8px 0 16px;
+}
+
+.clock-date {
+  color: #57606a;
+}
+
+.clock-time {
+  font-size: 3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.flash {
+  text-align: center;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: #dafbe1;
+  color: #116329;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.punch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.punch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #e3e5e8;
+  border-left: 6px solid #d0d7de;
+  border-radius: 12px;
+}
+
+.punch-row.working {
+  border-left-color: #1a7f37;
+}
+
+.punch-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.punch-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.punch-detail {
+  font-size: 0.85rem;
+  color: #57606a;
+}
+
+.punch-btn {
+  min-width: 96px;
+  padding: 14px 18px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+}
+
+.punch-btn.in {
+  background: #1f6feb;
+  box-shadow: 0 3px 0 #0a3069;
+}
+
+.punch-btn.out {
+  background: #cf222e;
+  box-shadow: 0 3px 0 #82071e;
+}
+
+.punch-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.punch-done {
+  min-width: 96px;
+  text-align: center;
+  color: #8c959f;
+  font-size: 0.9rem;
+}
+
+.calendar-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.calendar-toolbar select {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid #c9ced6;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.month-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.month-label {
+  min-width: 7em;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  background: #e3e5e8;
+  border: 1px solid #e3e5e8;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.calendar-head {
+  background: #f6f8fa;
+  text-align: center;
+  padding: 6px 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.wd0 .cell-day,
+.calendar-head.wd0 {
+  color: #cf222e;
+}
+
+.wd6 .cell-day,
+.calendar-head.wd6 {
+  color: #0969da;
+}
+
+.calendar-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-height: 88px;
+  padding: 4px;
+  background: #fff;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+  font-size: 0.78rem;
+}
+
+.calendar-cell.empty {
+  background: #f6f8fa;
+}
+
+.calendar-cell.today {
+  box-shadow: inset 0 0 0 2px #1f6feb;
+}
+
+.cell-day {
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.cell-shift,
+.cell-actual {
+  border-radius: 4px;
+  padding: 1px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-shift {
+  background: #ddf4ff;
+  color: #0a3069;
+}
+
+.cell-actual {
+  background: #dafbe1;
+  color: #116329;
+}
+
+.cell-actual.open {
+  background: #fff8c5;
+  color: #7d4e00;
+}
+
+.legend {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 0.8rem;
+}
+
+.summary {
+  display: flex;
+  gap: 24px;
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid #e3e5e8;
+  border-radius: 10px;
+}
+
+.summary dt {
+  font-size: 0.8rem;
+  color: #57606a;
+}
+
+.summary dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-dialog {
+  width: min(92vw, 420px);
+}
+
+.day-section {
+  padding: 12px 0;
+  border-top: 1px solid #eef0f2;
+  display: grid;
+  gap: 8px;
+}
+
+.day-section h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.time-row label {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  font-size: 0.8rem;
+  color: #57606a;
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.staff-add {
+  margin-bottom: 12px;
+}
+
+.staff-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #e3e5e8;
+  border-radius: 10px;
+}
+
+.staff-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #eef0f2;
+}
+
+.staff-list li:last-child {
+  border-bottom: none;
+}
+
+.staff-list li.inactive {
+  color: #8c959f;
+}
+
+.staff-list .spacer {
+  flex: 1;
+}
+
+.badge {
+  font-size: 0.75rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eef0f2;
+}
+
+/* ログイン */
+.dialog-actions {
+  gap: 8px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  color: #57606a;
+}
+
+.login {
+  max-width: 360px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.login.panel {
+  text-align: left;
+}
+
+.login h2 {
+  margin: 8px 0 16px;
+}
+
+.login-names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.login-names button {
+  width: 100%;
+  padding: 14px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+.pinpad {
+  display: grid;
+  gap: 14px;
+}
+
+.pin-dots {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  letter-spacing: 0.3em;
+  background: #fff;
+  border: 1px solid #e3e5e8;
+  border-radius: 12px;
+}
+
+.pin-dots .muted {
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+
+.pin-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.pin-keys button {
+  height: 60px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  border-radius: 14px;
+}
+
+.pin-keys .pin-sub {
+  font-size: 0.95rem;
+  color: #57606a;
+  background: #f6f8fa;
+}
+
+.pin-submit {
+  width: 100%;
+  padding: 14px;
+}
+
+.userbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.userbar .spacer {
+  flex: 1;
+}
+
+.badge.admin {
+  margin-left: 6px;
+  background: #ddf4ff;
+  color: #0a3069;
+}
+
+.badge.warn-badge {
+  background: #fff8c5;
+  color: #7d4e00;
+}
+
+/* 打刻（本人） */
+.punch-me {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px 16px;
+  background: #fff;
+  border: 1px solid #e3e5e8;
+  border-top: 6px solid #d0d7de;
+  border-radius: 16px;
+  text-align: center;
+}
+
+.punch-me.working {
+  border-top-color: #1a7f37;
+}
+
+.punch-state {
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.punch-big {
+  width: min(100%, 320px);
+  padding: 28px 0;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #fff;
+  border: none;
+  border-radius: 20px;
+}
+
+.punch-big.in {
+  background: #1f6feb;
+  box-shadow: 0 5px 0 #0a3069;
+}
+
+.punch-big.out {
+  background: #cf222e;
+  box-shadow: 0 5px 0 #82071e;
+}
+
+.punch-big:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: none;
+}
+
+.others {
+  margin-top: 24px;
+}
+
+.others h3 {
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+
+.state-badge {
+  font-size: 0.8rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eef0f2;
+  color: #57606a;
+  white-space: nowrap;
+}
+
+.state-badge.working {
+  background: #dafbe1;
+  color: #116329;
+}
+
+.state-badge.done {
+  background: #ddf4ff;
+  color: #0a3069;
+}
+
+.calendar-owner {
+  font-weight: 700;
+}
+
+.calendar-cell.readonly {
+  cursor: default;
+}
+
+.staff-add h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.staff-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.staff-add-row input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.staff-add-row select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid #c9ced6;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.staff-list li {
+  flex-wrap: wrap;
+}
+
+.staff-name {
+  font-weight: 700;
+}
+
+.staff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+/* スマホ用フッターのタブバー（PC では出さない） */
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .pc-only {
+    display: none !important;
+  }
+
+  .header {
+    display: none;
+  }
+
+  .main {
+    padding: 12px 12px calc(76px + env(safe-area-inset-bottom));
+  }
+
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    background: #fff;
+    border-top: 1px solid #e3e5e8;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .tabbar a {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 0 6px;
+    font-size: 0.75rem;
+    color: #8c959f;
+  }
+
+  .tabbar a.active {
+    color: #1f6feb;
+    font-weight: 700;
+  }
+
+  /* ミニゲーム: スロットを画面いっぱいに出す */
+  .minigame .draw {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+  }
+
+  .minigame .slot {
+    display: flex;
+    justify-content: space-evenly;
+    width: 100%;
+    min-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+    padding: 64px 12px 24px;
+  }
+
+  .minigame .reels {
+    width: 100%;
+    justify-content: space-evenly;
+    gap: 8px;
+  }
+
+  .minigame .reel {
+    flex: 1;
+    gap: 14px;
+  }
+
+  .minigame .digit {
+    width: 100%;
+    height: 44dvh;
+    max-height: 340px;
+    font-size: min(26vw, 9rem);
+  }
+
+  .minigame .start {
+    width: 80%;
+    padding: 16px;
+    font-size: 1.4rem;
+  }
+
+  .minigame .stop {
+    width: 76px;
+    height: 76px;
+  }
+
+  /* 勤怠: カレンダーのマスは開始時刻だけにして詰める */
+  .pc-inline {
+    display: none;
+  }
+
+  .calendar-cell {
+    min-height: 64px;
+    padding: 3px 2px;
+    font-size: 0.68rem;
+  }
+
+  .cell-shift,
+  .cell-actual {
+    padding: 1px 2px;
+  }
+
+  .clock-time {
+    font-size: 2.6rem;
   }
 }

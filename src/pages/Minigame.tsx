@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Participant = { id: string; name: string; score: string };
 type Prize = 1 | 2 | 3 | null;
@@ -53,6 +53,7 @@ export default function Minigame() {
   );
   const [rolling, setRolling] = useState(false);
   const [tick, setTick] = useState(0);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ hundreds, participants, result }));
@@ -131,12 +132,12 @@ export default function Minigame() {
 
   return (
     <section className="minigame">
-      <h1>ミニゲーム</h1>
-      <p className="lead">
+      <h1 className="pc-only">ミニゲーム</h1>
+      <p className="lead pc-only">
         3 桁の当選番号を引きます。下 1 桁が一致で 3 等、下 2 桁で 2 等、3 桁すべて一致で 1 等。
       </p>
 
-      <div className="panel">
+      <dialog ref={dialogRef} className="dialog">
         <h2>百の位に使う数字</h2>
         <div className="toggles">
           {Array.from({ length: 10 }, (_, d) => (
@@ -146,17 +147,42 @@ export default function Minigame() {
               className={hundreds.includes(d) ? "toggle on" : "toggle"}
               aria-pressed={hundreds.includes(d)}
               onClick={() => toggleHundred(d)}
-              disabled={rolling}
             >
               {d}
             </button>
           ))}
         </div>
         {hundreds.length === 0 && <p className="warn">1 つ以上選んでください。</p>}
-      </div>
+        <div className="dialog-actions">
+          <button
+            type="button"
+            className="primary"
+            onClick={() => dialogRef.current?.close()}
+            disabled={hundreds.length === 0}
+          >
+            閉じる
+          </button>
+        </div>
+      </dialog>
 
       <div className="panel draw">
         <div className="slot">
+          <button
+            type="button"
+            className="settings"
+            onClick={() => dialogRef.current?.showModal()}
+            disabled={rolling}
+            aria-label="設定"
+            title="設定"
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"
+                transform="translate(-1 0)"
+              />
+            </svg>
+          </button>
           <button
             type="button"
             className="start"
@@ -184,7 +210,7 @@ export default function Minigame() {
           </div>
         </div>
         {display.some((d) => d !== null) && (
-          <dl className="prizes">
+          <dl className="prizes pc-only">
             <div>
               <dt>1 等</dt>
               <dd>{display.map((d) => d ?? "?").join("")}</dd>
@@ -201,7 +227,7 @@ export default function Minigame() {
         )}
       </div>
 
-      <div className="panel">
+      <div className="panel pc-only">
         <div className="panel-head">
           <h2>参加者</h2>
           <div className="actions">
@@ -269,7 +295,7 @@ export default function Minigame() {
       </div>
 
       {result !== null && participants.length > 0 && (
-        <div className="panel">
+        <div className="panel pc-only">
           <h2>当選者</h2>
           {winners.map(({ rank, list }) => (
             <p key={rank}>

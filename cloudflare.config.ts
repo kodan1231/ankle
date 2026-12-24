@@ -1,4 +1,4 @@
-import { defineConfig } from "cf/config";
+import { bindings, defineConfig } from "cf/config";
 
 export default defineConfig({
 	worker: {
@@ -13,6 +13,12 @@ export default defineConfig({
 			runWorkerFirst: [
 				"/api/*",
 			],
+		},
+		env: {
+			DB: bindings.d1({
+				id: "af2d5074-e9fa-45a9-a9e3-4a07a3d44dcd",
+				name: "ankle-db",
+			}),
 		},
 	},
 });
