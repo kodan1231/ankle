@@ -359,6 +359,52 @@ async function handle(request: Request, env: Env, url: URL): Promise<Response> {
     return json({ shifts: shifts.results as Shift[], attendance: attendance.results as Attendance[] });
   }
 
+  // ======== 月の集計（管理者）: スタッフごとの出勤日数・作業時間・シフト時間 ========
+  if (path === "/api/summary" && method === "GET") {
+    requireAdmin(user);
+    const month = q.get("month") ?? "";
+    check(MONTH_RE.test(month), "month は YYYY-MM です");
+    const from = `${month}-01`;
+    const to = `${month}-31`;
+    const [staff, attendance, shifts] = await db.batch([
+      db.prepare(
+        `SELECT id, name, approved, active FROM staff
+         WHERE active = 1 OR id IN (SELECT staff_id FROM attendance WHERE date BETWEEN ?1 AND ?2)
+         ORDER BY approved DESC, sort_order, id`,
+      ).bind(from, to),
+      db.prepare("SELECT staff_id, clock_in, clock_out FROM attendance WHERE date BETWEEN ? AND ?").bind(from, to),
+      db.prepare("SELECT staff_id, start_time, end_time FROM shifts WHERE date BETWEEN ? AND ?").bind(from, to),
+    ]);
+
+    const minutes = (a: string, b: string) => Math.round((Date.parse(`${b}:00Z`) - Date.parse(`${a}:00Z`)) / 60000);
+    const shiftMin = (s: string, e: string) => {
+      const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+      const d = toMin(e) - toMin(s);
+      return d <= 0 ? d + 24 * 60 : d;
+    };
+
+    type Row = { id: number; name: string; approved: number; active: number };
+    const rows = (staff.results as Row[]).map((s) => {
+      const recs = (attendance.results as { staff_id: number; clock_in: string | null; clock_out: string | null }[]).filter(
+        (a) => a.staff_id === s.id && a.clock_in,
+      );
+      const done = recs.filter((a) => a.clock_out);
+      const sh = (shifts.results as { staff_id: number; start_time: string; end_time: string }[]).filter(
+        (x) => x.staff_id === s.id,
+      );
+      return {
+        ...s,
+        work_days: recs.length,
+        work_minutes: done.reduce((sum, a) => sum + minutes(a.clock_in!, a.clock_out!), 0),
+        // 退勤の打刻がない日（出勤中を含む）。作業時間には入れない
+        missing_out: recs.length - done.length,
+        shift_days: sh.length,
+        shift_minutes: sh.reduce((sum, x) => sum + shiftMin(x.start_time, x.end_time), 0),
+      };
+    });
+    return json({ month, rows });
+  }
+
   // ======== シフトの登録・削除（管理者） ========
   if (path === "/api/shifts" && method === "PUT") {
     requireAdmin(user);

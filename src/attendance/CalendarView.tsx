@@ -18,12 +18,13 @@ type Props = {
   /** 管理者なら true。シフト登録と実績の修正ができる */
   canEdit: boolean;
   initialStaffId: number;
+  initialMonth?: string;
 };
 
-export default function CalendarView({ staff, canEdit, initialStaffId }: Props) {
+export default function CalendarView({ staff, canEdit, initialStaffId, initialMonth }: Props) {
   const today = todayJst();
   const [staffId, setStaffId] = useState<number | null>(initialStaffId);
-  const [month, setMonth] = useState(monthOf(today));
+  const [month, setMonth] = useState(initialMonth ?? monthOf(today));
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [attendance, setAttendance] = useState<Attendance[]>([]);
   const [error, setError] = useState("");

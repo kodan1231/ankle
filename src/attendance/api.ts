@@ -26,6 +26,18 @@ export type Today = {
   shifts: Shift[];
 };
 
+export type SummaryRow = {
+  id: number;
+  name: string;
+  approved: number;
+  active: number;
+  work_days: number;
+  work_minutes: number;
+  missing_out: number;
+  shift_days: number;
+  shift_minutes: number;
+};
+
 /** 401（ログイン切れ）を画面側で拾ってログイン画面に戻すためのフック */
 let onUnauthorized: () => void = () => undefined;
 export function setUnauthorizedHandler(fn: () => void) {
@@ -72,6 +84,7 @@ export const api = {
       "GET",
       `/api/month?staff_id=${staff_id}&month=${month}`,
     ),
+  summary: (month: string) => request<{ month: string; rows: SummaryRow[] }>("GET", `/api/summary?month=${month}`),
   saveShift: (s: Shift) => request<Shift>("PUT", "/api/shifts", s),
   deleteShift: (staff_id: number, date: string) =>
     request<{ ok: true }>("DELETE", `/api/shifts?staff_id=${staff_id}&date=${date}`),

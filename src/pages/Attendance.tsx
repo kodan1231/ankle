@@ -4,9 +4,10 @@ import { api, setUnauthorizedHandler, type Staff, type User } from "../attendanc
 import PunchView from "../attendance/PunchView";
 import CalendarView from "../attendance/CalendarView";
 import StaffView from "../attendance/StaffView";
+import SummaryView from "../attendance/SummaryView";
 import LoginView from "../attendance/LoginView";
 
-type Tab = "punch" | "calendar" | "staff";
+type Tab = "punch" | "calendar" | "summary" | "staff";
 
 type Auth = { status: "loading" } | { status: "out"; needsSetup: boolean } | { status: "in"; user: User };
 
@@ -54,9 +55,14 @@ function Signed({ user, onLogout }: { user: User; onLogout: () => void }) {
     { id: "punch", label: "打刻" },
     { id: "calendar", label: "カレンダー" },
     ...(isAdmin
-      ? [{ id: "staff" as Tab, label: pendingCount ? `スタッフ（仮登録 ${pendingCount}）` : "スタッフ" }]
+      ? [
+          { id: "summary" as Tab, label: "集計" },
+          { id: "staff" as Tab, label: pendingCount ? `スタッフ（仮 ${pendingCount}）` : "スタッフ" },
+        ]
       : []),
   ];
+  // 集計から開いたときのカレンダーの対象（スタッフと月）
+  const [calTarget, setCalTarget] = useState<{ staffId: number; month?: string }>({ staffId: user.id });
 
   const [params, setParams] = useSearchParams();
   const tab: Tab = tabs.some((t) => t.id === params.get("tab")) ? (params.get("tab") as Tab) : "punch";
@@ -86,8 +92,11 @@ function Signed({ user, onLogout }: { user: User; onLogout: () => void }) {
 
   const calendarStaff = isAdmin
     ? allStaff
-        .filter((s) => s.active)
-        .map((s) => ({ id: s.id, name: s.approved ? s.name : `${s.name}（仮登録）` }))
+        .filter((s) => s.active || s.id === calTarget.staffId)
+        .map((s) => ({
+          id: s.id,
+          name: `${s.name}${s.approved ? "" : "（仮登録）"}${s.active ? "" : "（無効）"}`,
+        }))
     : [{ id: user.id, name: user.name }];
 
   return (
@@ -125,7 +134,21 @@ function Signed({ user, onLogout }: { user: User; onLogout: () => void }) {
 
       {tab === "punch" && <PunchView user={user} />}
       {tab === "calendar" && (isAdmin ? allStaff.length > 0 : true) && (
-        <CalendarView staff={calendarStaff} canEdit={isAdmin} initialStaffId={user.id} />
+        <CalendarView
+          key={`${calTarget.staffId}-${calTarget.month ?? ""}`}
+          staff={calendarStaff}
+          canEdit={isAdmin}
+          initialStaffId={calTarget.staffId}
+          initialMonth={calTarget.month}
+        />
+      )}
+      {tab === "summary" && isAdmin && (
+        <SummaryView
+          onOpenCalendar={(staffId, month) => {
+            setCalTarget({ staffId, month });
+            setTab("calendar");
+          }}
+        />
       )}
       {tab === "staff" && isAdmin && <StaffView user={user} staff={allStaff} onChanged={loadStaff} />}
 
