@@ -7,9 +7,9 @@ export default function Home() {
         <h2>勤怠</h2>
         <p>出勤・退勤を記録する</p>
       </Link>
-      <Link to="/bingo" className="card">
-        <h2>ビンゴ</h2>
-        <p>ビンゴ大会の数字を引く</p>
+      <Link to="/minigame" className="card">
+        <h2>ミニゲーム</h2>
+        <p>3 桁の当選番号を引いて、ダーツの点数と照らし合わせる</p>
       </Link>
     </div>
   );

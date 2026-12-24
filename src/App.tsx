@@ -1,7 +1,7 @@
 import { Link, NavLink, Route, Routes } from "react-router-dom";
 import Home from "./pages/Home";
 import Attendance from "./pages/Attendance";
-import Bingo from "./pages/Bingo";
+import Minigame from "./pages/Minigame";
 
 export default function App() {
   return (
@@ -12,14 +12,14 @@ export default function App() {
         </Link>
         <nav className="nav">
           <NavLink to="/attendance">勤怠</NavLink>
-          <NavLink to="/bingo">ビンゴ</NavLink>
+          <NavLink to="/minigame">ミニゲーム</NavLink>
         </nav>
       </header>
       <main className="main">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/attendance" element={<Attendance />} />
-          <Route path="/bingo" element={<Bingo />} />
+          <Route path="/minigame" element={<Minigame />} />
           <Route path="*" element={<p>ページが見つかりません。</p>} />
         </Routes>
       </main>
