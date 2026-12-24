@@ -78,23 +78,17 @@ export default function Minigame() {
     setRolling(true);
   };
 
-  /** 次の 1 桁を止める。3等 → 2等 → 1等 の順になるよう、一の位から止める */
-  const stopNext = () => {
-    if (!rolling) return;
+  /** 指定した桁（0=百, 1=十, 2=一）を止める。3 桁すべて止まったら当選番号が決まる */
+  const stopAt = (index: number) => {
+    if (!rolling || display[index] !== null) return;
     const next = [...display];
-    const index = next.lastIndexOf(null);
-    if (index < 0) return;
     next[index] = index === 0 ? hundreds[randomInt(hundreds.length)] : randomInt(10);
     setDisplay(next);
-    if (index === 0) {
+    if (next.every((d) => d !== null)) {
       setRolling(false);
       setResult((next[0] as number) * 100 + (next[1] as number) * 10 + (next[2] as number));
     }
   };
-
-  // 次に止まる桁（0=百, 1=十, 2=一）。回っていなければ -1
-  const nextIndex = rolling ? display.lastIndexOf(null) : -1;
-  const stopLabel = ["百の位をストップ", "十の位をストップ", "一の位をストップ"][nextIndex] ?? "";
 
   const addParticipant = () => {
     setParticipants((prev) => [...prev, { id: newId(), name: "", score: "" }]);
@@ -162,40 +156,46 @@ export default function Minigame() {
       </div>
 
       <div className="panel draw">
-        <div className="digits" aria-live="polite">
-          {shown.map((d, i) => (
-            <span key={i} className={display[i] !== null ? "digit fixed" : "digit"}>
-              {d ?? "-"}
-            </span>
-          ))}
-        </div>
-        {rolling ? (
-          <button type="button" className="primary stop" onClick={stopNext}>
-            {stopLabel}
-          </button>
-        ) : (
+        <div className="slot">
           <button
             type="button"
-            className="primary"
+            className="start"
             onClick={start}
-            disabled={hundreds.length === 0}
+            disabled={rolling || hundreds.length === 0}
           >
-            {result === null ? "抽選開始" : "もう一度抽選する"}
+            スタート
           </button>
-        )}
-        {display[2] !== null && (
+          <div className="reels" aria-live="polite">
+            {shown.map((d, i) => (
+              <div key={i} className="reel">
+                <span className="reel-label">{["百", "十", "一"][i]}の位</span>
+                <span className={display[i] !== null ? "digit fixed" : "digit"}>{d ?? "-"}</span>
+                <button
+                  type="button"
+                  className="stop"
+                  onClick={() => stopAt(i)}
+                  disabled={!rolling || display[i] !== null}
+                  aria-label={`${["百", "十", "一"][i]}の位をストップ`}
+                >
+                  ストップ
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+        {display.some((d) => d !== null) && (
           <dl className="prizes">
             <div>
               <dt>1 等</dt>
-              <dd>{display[0] !== null ? `${display[0]}${display[1]}${display[2]}` : "?"}</dd>
+              <dd>{display.map((d) => d ?? "?").join("")}</dd>
             </div>
             <div>
               <dt>2 等</dt>
-              <dd>{display[1] !== null ? `下 2 桁 ${display[1]}${display[2]}` : "?"}</dd>
+              <dd>下 2 桁 {`${display[1] ?? "?"}${display[2] ?? "?"}`}</dd>
             </div>
             <div>
               <dt>3 等</dt>
-              <dd>下 1 桁 {display[2]}</dd>
+              <dd>下 1 桁 {display[2] ?? "?"}</dd>
             </div>
           </dl>
         )}

@@ -161,13 +161,6 @@ input {
   text-align: center;
 }
 
-.digits {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
 .digit {
   width: 96px;
   height: 128px;
@@ -194,10 +187,71 @@ input {
   padding: 10px 32px;
 }
 
-.primary.stop {
+/* スロット */
+.slot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px 24px;
+  background: linear-gradient(#3a3f47, #1f2328);
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 4px #d4a72c;
+}
+
+.start {
+  min-width: 200px;
+  padding: 12px 32px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #fff;
+  background: #1a7f37;
+  border: none;
+  border-radius: 999px;
+  box-shadow: 0 4px 0 #0f5323;
+}
+
+.start:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #0f5323;
+}
+
+.reels {
+  display: flex;
+  gap: 12px;
+}
+
+.reel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.reel-label {
+  color: #d0d7de;
+  font-size: 0.85rem;
+}
+
+.stop {
+  width: 72px;
+  height: 72px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #fff;
   background: #cf222e;
-  border-color: #cf222e;
-  min-width: 240px;
+  border: none;
+  border-radius: 50%;
+  box-shadow: 0 4px 0 #82071e;
+}
+
+.stop:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #82071e;
+}
+
+.slot button:disabled {
+  opacity: 0.35;
 }
 
 .danger {
